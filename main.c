@@ -5,7 +5,9 @@
 typedef enum TokenType {
   NUMBER,
   PLUS,
-  MINUS
+  MINUS,
+  STAR,
+  SLASH
 } token_type_t;
 
 typedef struct Token {
@@ -39,6 +41,20 @@ token_list_t *lexer(char *file_path) {
         *next_token = (token_t){
           .token_type = MINUS,
           .lexeme = "-"
+        };
+        next_token++;
+        break;
+      case '*':
+        *next_token = (token_t){
+          .token_type = STAR,
+          .lexeme = "*"
+        };
+        next_token++;
+        break;
+      case '/':
+        *next_token = (token_t){
+          .token_type = SLASH,
+          .lexeme = "/"
         };
         next_token++;
         break;
@@ -78,6 +94,7 @@ token_list_t *lexer(char *file_path) {
 typedef struct ParserTreeObject parser_tree_object_t;
 parser_tree_object_t *term(token_list_t *token_list);
 parser_tree_object_t *literal(token_list_t *token_list);
+parser_tree_object_t *factor(token_list_t *token_list);
 
 typedef struct Binary {
   token_t operator;
@@ -106,8 +123,22 @@ parser_tree_object_t *parser(token_list_t *token_list) {
 }
 
 parser_tree_object_t *term(token_list_t *token_list) {
-  parser_tree_object_t *object = literal(token_list); 
+  parser_tree_object_t *object = factor(token_list); 
   while (token_list->position->token_type == PLUS || token_list->position->token_type == MINUS) {
+    parser_tree_object_t *binary = malloc(sizeof(parser_tree_object_t));
+    binary->data.binary.operator = *token_list->position;
+    binary->data.binary.left = object;
+    token_list->position++;
+    binary->data.binary.right = factor(token_list);
+    binary->kind = BINARY;
+    object = binary;
+  }
+  return object;
+}
+
+parser_tree_object_t *factor(token_list_t *token_list) {
+  parser_tree_object_t *object = literal(token_list);
+  while (token_list->position->token_type == STAR || token_list->position->token_type == SLASH) {
     parser_tree_object_t *binary = malloc(sizeof(parser_tree_object_t));
     binary->data.binary.operator = *token_list->position;
     binary->data.binary.left = object;
@@ -153,6 +184,7 @@ void print_ast(parser_tree_object_t *node, int indent) {
     }
 }
 
+
 parser_tree_object_t *interpreter(parser_tree_object_t *node) {
   switch (node->kind) {
     case LITERAL:
@@ -170,6 +202,12 @@ parser_tree_object_t *interpreter(parser_tree_object_t *node) {
           break;
         case MINUS:
           sprintf(result->data.literal.lexeme, "%d", left - right);
+          break;
+        case STAR:
+          sprintf(result->data.literal.lexeme, "%d", left * right);
+          break;
+        case SLASH:
+          sprintf(result->data.literal.lexeme, "%d", left / right);
           break;
       }
       return result;
