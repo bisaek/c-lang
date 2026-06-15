@@ -108,7 +108,7 @@ parser_tree_object_t *parser(token_list_t *token_list) {
 parser_tree_object_t *term(token_list_t *token_list) {
   parser_tree_object_t *object = literal(token_list); 
   while (token_list->position->token_type == PLUS || token_list->position->token_type == MINUS) {
-    parser_tree_object_t *binary = malloc(sizeof(binary_t));
+    parser_tree_object_t *binary = malloc(sizeof(parser_tree_object_t));
     binary->data.binary.operator = *token_list->position;
     binary->data.binary.left = object;
     token_list->position++;
@@ -153,6 +153,29 @@ void print_ast(parser_tree_object_t *node, int indent) {
     }
 }
 
+parser_tree_object_t *interpreter(parser_tree_object_t *node) {
+  switch (node->kind) {
+    case LITERAL:
+      return node;
+    case BINARY:
+      parser_tree_object_t *result = malloc(sizeof(parser_tree_object_t));
+      result->kind = LITERAL;
+      int left = atoi(interpreter(node->data.binary.left)->data.literal.lexeme);
+      int right = atoi(interpreter(node->data.binary.right)->data.literal.lexeme);
+      result->data.literal.lexeme = malloc(10);
+      switch (node->data.binary.operator.token_type) {
+        case PLUS:
+          result->data.literal.token_type = PLUS;
+          sprintf(result->data.literal.lexeme, "%d", left + right);
+          break;
+        case MINUS:
+          sprintf(result->data.literal.lexeme, "%d", left - right);
+          break;
+      }
+      return result;
+  }
+}
+
 int main(int argc, char **argv) {
   if(argc != 2) {
     printf("its should have a file as a argument");
@@ -166,5 +189,8 @@ int main(int argc, char **argv) {
 
   parser_tree_object_t *node = parser(token_list);
   print_ast(node, 0);
+  printf("\n\n");
+  parser_tree_object_t *intrepret = interpreter(node);
+  print_ast(intrepret, 0);
   return 0;
 }
