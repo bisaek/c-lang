@@ -16,6 +16,7 @@ typedef struct Token {
 typedef struct TokenList {
   token_t *tokens;
   token_t *end_token;
+  token_t *position;
 } token_list_t;
 
 token_list_t *lexer(char *file_path) {
@@ -70,7 +71,86 @@ token_list_t *lexer(char *file_path) {
   token_list_t *token_list = malloc(sizeof(token_list_t));
   token_list->tokens = tokens;
   token_list->end_token = next_token - 1;
+  token_list->position = tokens;
   return token_list;
+}
+
+typedef struct ParserTreeObject parser_tree_object_t;
+parser_tree_object_t *term(token_list_t *token_list);
+parser_tree_object_t *literal(token_list_t *token_list);
+
+typedef struct Binary {
+  token_t operator;
+  parser_tree_object_t *left;
+  parser_tree_object_t *right;
+} binary_t;
+
+
+typedef union ParserTreeObjectData {
+  binary_t binary;
+  token_t literal;
+} parser_tree_object_data_t;
+
+typedef enum ParserTreeObjectKind {
+  BINARY,
+  LITERAL
+} parser_tree_object_kind_t;
+
+typedef struct ParserTreeObject {
+  parser_tree_object_data_t data;
+  parser_tree_object_kind_t kind;
+} parser_tree_object_t;
+
+parser_tree_object_t *parser(token_list_t *token_list) {
+  return term(token_list);
+}
+
+parser_tree_object_t *term(token_list_t *token_list) {
+  parser_tree_object_t *object = literal(token_list); 
+  while (token_list->position->token_type == PLUS || token_list->position->token_type == MINUS) {
+    parser_tree_object_t *binary = malloc(sizeof(binary_t));
+    binary->data.binary.operator = *token_list->position;
+    binary->data.binary.left = object;
+    token_list->position++;
+    binary->data.binary.right = literal(token_list);
+    binary->kind = BINARY;
+    object = binary;
+  }
+  return object;
+}
+
+parser_tree_object_t *literal(token_list_t *token_list) {
+  parser_tree_object_t *literal = malloc(sizeof(parser_tree_object_t));
+  literal->kind = LITERAL;
+  literal->data.literal = *token_list->position;
+  printf("parser: token %d lexeme: %s\n", token_list->position->token_type, token_list->position->lexeme);
+  token_list->position++;
+  return literal;
+}
+
+void print_ast(parser_tree_object_t *node, int indent) {
+    if (node == NULL)
+        return;
+
+    if (indent >= 10) {
+      return;
+    }
+
+    for (int i = 0; i < indent; i++)
+        printf("  ");
+
+    switch (node->kind) {
+        case LITERAL:
+            printf("%s\n", node->data.literal.lexeme);
+            break;
+
+        case BINARY:
+            printf("(%s)\n", node->data.binary.operator.lexeme);
+
+            print_ast(node->data.binary.left, indent + 1);
+            print_ast(node->data.binary.right, indent + 1);
+            break;
+    }
 }
 
 int main(int argc, char **argv) {
@@ -83,5 +163,8 @@ int main(int argc, char **argv) {
   for (token_t *print_token = token_list->tokens; print_token <= token_list->end_token; print_token++) {
     printf("token %d lexeme: %s\n", print_token->token_type, print_token->lexeme);
   }
+
+  parser_tree_object_t *node = parser(token_list);
+  print_ast(node, 0);
   return 0;
 }
